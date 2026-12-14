@@ -8,6 +8,7 @@ Fracta treats controlled failures as evidence of intended language safety checks
 | `division_by_zero` | `division-by-zero` | Arithmetic safety | Reject zero divisor |
 | `out_of_bounds` | `array-index-out-of-bounds` | Bounds safety | Reject invalid array index |
 | `conversion_out_of_range` | `integer-conversion-out-of-range` | Conversion safety | Reject unrepresentable integer |
+| `literal_arguments` | `division-by-zero` | Argument handling | Preserve the argument text in stdout and recognize the diagnostic on stderr |
 
 ## Research workflow
 

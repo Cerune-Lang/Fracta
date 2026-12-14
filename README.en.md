@@ -16,4 +16,17 @@ cerune run-vm cases/checked_overflow.ceru
 
 The check should pass; runtime execution should terminate with a checked-overflow error.
 
+## Regression checks
+
+From this directory, point the runner at a local Cerune build.
+
+```sh
+python3 -m unittest discover -s tests -v
+python3 scripts/check_traps.py --binary ../Cerune/target/debug/cerune
+```
+
+Run the [five fixtures](cases/expectations.json) on HIR, MIR, SSA and VM. The checker locates each failing expression in the original source bytes and compares its span, stop reason, exit code 1 and prior stdout. All routes must report the same NodeId. The fixture importing a standard module also checks the source file ID.
+
+[The argument fixture](cases/literal_arguments.ceru) passes option-like and diagnostic-like text after `--`. The program prints those strings in order and then stops on division by zero. The checker reads the diagnostic from stderr. Failure logs show byte counts for captured output.
+
 See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md). **Do not disclose unpatched vulnerabilities in public issues or PRs.** The project is experimental, provides no security guarantee, and has not selected a license yet.
