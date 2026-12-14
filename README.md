@@ -21,6 +21,19 @@ cerune run cases/checked_overflow.ceru
 cerune run-vm cases/checked_overflow.ceru
 ```
 
+## 回帰試験
+
+リポジトリの直下で、ビルド済みの Cerune を指定します。
+
+```sh
+python3 -m unittest discover -s tests -v
+python3 scripts/check_traps.py --binary ../Cerune/target/debug/cerune
+```
+
+[5つの作例](cases/expectations.json)を HIR・MIR・SSA・VM で実行します。各例で失敗する式をソースのバイト列から探し、その位置、停止理由、終了コード 1、停止前の標準出力を照合します。4経路で同じ NodeId が必要です。標準モジュールを使う例では入力ファイルの番号も確認します。
+
+[引数の例](cases/literal_arguments.ceru)は `--` の後にオプション名や診断に似た文字列を渡します。プログラムは受け取った順に表示してからゼロ除算で止まります。停止の判定には標準エラーの診断を使い、失敗時のログには出力のバイト数を記載します。
+
 セキュリティの問題は公開 Issue に投稿せず、[SECURITY.md](SECURITY.md) に沿って非公開で報告してください。参加方法は [CONTRIBUTING.md](CONTRIBUTING.md) を参照。
 
 初期開発中であり、安全性の保証はありません。ライセンスは検討中です。

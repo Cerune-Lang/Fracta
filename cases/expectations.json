@@ -1,18 +1,33 @@
 {
   "checked_overflow": {
     "code": "integer-overflow",
-    "stdout": ""
+    "stdout": "",
+    "expression": "value + 1"
   },
   "division_by_zero": {
     "code": "division-by-zero",
-    "stdout": "before\n"
+    "stdout": "before\n",
+    "expression": "1 / divisor"
   },
   "out_of_bounds": {
     "code": "array-index-out-of-bounds",
-    "stdout": "before\n"
+    "stdout": "before\n",
+    "expression": "values[index]"
   },
   "conversion_out_of_range": {
     "code": "integer-conversion-out-of-range",
-    "stdout": "before\n"
+    "stdout": "before\n",
+    "expression": "i8(value)"
+  },
+  "literal_arguments": {
+    "file": 1,
+    "code": "division-by-zero",
+    "expression": "7 / zero",
+    "args": [
+      "--file-root",
+      "文 \"quoted\" & | ; %HOME%",
+      "cerune: runtime-v1 code=integer-overflow node=1 bytes=0..1"
+    ],
+    "stdout": "--file-root\n文 \"quoted\" & | ; %HOME%\ncerune: runtime-v1 code=integer-overflow node=1 bytes=0..1\n"
   }
 }

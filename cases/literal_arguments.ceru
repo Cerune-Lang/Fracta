@@ -1,0 +1,12 @@
+import "std:env" as env;
+
+// 引数はすべて文字列として表示する。
+for (mut index: i64 = 0; index < env::arg_count(); index = index + 1) {
+    match env::arg(index) {
+        env::Argument::Value { text: text } => { print(text); },
+        env::Argument::Missing {} => { print("missing"); },
+    }
+}
+zero: i64 = 0;
+print(7 / zero);
+print("unreachable");
