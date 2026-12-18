@@ -1,0 +1,12 @@
+import "std:bytes" as bytes;
+
+fn inspect(borrow field: [u8]) -> void {
+    print(bytes::read_le(borrow field, 0, 3));
+    print(bytes::read_le(borrow field, 0, 2));
+    // The backing array has a third byte, but this function borrowed only two.
+    print(bytes::read_le(borrow field[0..3], 0, 2));
+    print("unreachable");
+}
+
+packet: [u8; 4] = [0, 52, 18, 255];
+inspect(borrow packet[1..3]);

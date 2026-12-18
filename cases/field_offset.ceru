@@ -1,0 +1,14 @@
+import "std:bytes" as bytes;
+import "std:option" as opt;
+
+fn main() -> void {
+    header: = bytes::encode_u64_le(18446744073709551615u64);
+    print(bytes::read_le(borrow header, 9223372036854775807, 8));
+    opt::Option::<u64>::Some { value: offset } = bytes::read_le(borrow header, 0, 8) else {
+        print("missing offset");
+        return;
+    };
+    print(offset);
+    print(bytes::read_le(borrow header, i64(offset), 1));
+    print("unreachable");
+}

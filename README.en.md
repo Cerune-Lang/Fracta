@@ -25,7 +25,14 @@ python3 -m unittest discover -s tests -v
 python3 scripts/check_traps.py --binary ../Cerune/target/debug/cerune
 ```
 
-Run the [five fixtures](cases/expectations.json) on HIR, MIR, SSA and VM. The checker locates each failing expression in the original source bytes and compares its span, stop reason, exit code 1 and prior stdout. All routes must report the same NodeId. The fixture importing a standard module also checks the source file ID.
+Run the [seven fixtures](cases/expectations.json) on HIR, MIR, SSA and VM. The checker locates each failing expression in the original source bytes and compares its span, stop reason, exit code 1 and prior stdout. All routes must report the same NodeId. Fixtures importing standard modules also check the source file ID.
+
+The next two fixtures use a Cerune development build with `std:bytes::read_le`.
+
+| Fixture | Output before stopping | Failing operation |
+| --- | --- | --- |
+| [Two borrowed bytes](cases/borrowed_field.ceru) | Requesting three bytes yields `None`, then two yield 4660 | Borrowing three bytes from a two-byte range, even though the backing array has another byte |
+| [Integer file offset](cases/field_offset.ceru) | The maximum `i64` offset yields `None`, then the first eight bytes yield the maximum `u64` | Converting the decoded value to `i64` |
 
 [The argument fixture](cases/literal_arguments.ceru) passes option-like and diagnostic-like text after `--`. The program prints those strings in order and then stops on division by zero. The checker reads the diagnostic from stderr. Failure logs show byte counts for captured output.
 
