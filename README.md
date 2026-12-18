@@ -30,7 +30,14 @@ python3 -m unittest discover -s tests -v
 python3 scripts/check_traps.py --binary ../Cerune/target/debug/cerune
 ```
 
-[5つの作例](cases/expectations.json)を HIR・MIR・SSA・VM で実行します。各例で失敗する式をソースのバイト列から探し、その位置、停止理由、終了コード 1、停止前の標準出力を照合します。4経路で同じ NodeId が必要です。標準モジュールを使う例では入力ファイルの番号も確認します。
+[7つの作例](cases/expectations.json)を HIR・MIR・SSA・VM で実行します。各例で失敗する式をソースのバイト列から探し、その位置、停止理由、終了コード 1、停止前の標準出力を照合します。4経路で同じ NodeId が必要です。標準モジュールを使う例では入力ファイルの番号も確認します。
+
+次の 2 例は `std:bytes::read_le` を含む Cerune 開発版で実行します。
+
+| 作例 | 停止するまでの出力 | 停止した理由 |
+| --- | --- | --- |
+| [借りた 2 バイト](cases/borrowed_field.ceru) | 3 バイトの要求で `None`、2 バイトで 4660 | 3 バイトの範囲を作ろうとした式で停止。元の配列に続きがあっても、借りた範囲は 2 バイト |
+| [ファイル位置を表す整数](cases/field_offset.ceru) | `i64` の最大位置で `None`、先頭で `u64` の最大値 | 読み取った数値を `i64` に変換する式で停止 |
 
 [引数の例](cases/literal_arguments.ceru)は `--` の後にオプション名や診断に似た文字列を渡します。プログラムは受け取った順に表示してからゼロ除算で止まります。停止の判定には標準エラーの診断を使い、失敗時のログには出力のバイト数を記載します。
 

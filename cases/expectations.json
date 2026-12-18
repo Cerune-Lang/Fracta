@@ -29,5 +29,17 @@
       "cerune: runtime-v1 code=integer-overflow node=1 bytes=0..1"
     ],
     "stdout": "--file-root\n文 \"quoted\" & | ; %HOME%\ncerune: runtime-v1 code=integer-overflow node=1 bytes=0..1\n"
+  },
+  "borrowed_field": {
+    "file": 1,
+    "code": "array-range-out-of-bounds",
+    "expression": "borrow field[0..3]",
+    "stdout": "None{}\nSome{value: 4660}\n"
+  },
+  "field_offset": {
+    "file": 1,
+    "code": "integer-conversion-out-of-range",
+    "expression": "i64(offset)",
+    "stdout": "None{}\n18446744073709551615\n"
   }
 }
