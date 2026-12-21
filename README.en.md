@@ -27,6 +27,8 @@ python3 scripts/check_traps.py --binary ../Cerune/target/debug/cerune
 
 Run the [seven fixtures](cases/expectations.json) on HIR, MIR, SSA and VM. The checker locates each failing expression in the original source bytes and compares its span, stop reason, exit code 1 and prior stdout. All routes must report the same NodeId. Fixtures importing standard modules also check the source file ID.
 
+With a development compiler, append `--verify-images` to the command above. CI uses this option to check all seven cases on six routes each. Fracta saves IR and VM images from temporary copies of the single-file fixtures, removes each copy before replay, passes the original arguments in order and compares the stopping NodeId with all four source routes. A failed build fails the test.
+
 The next two fixtures use a Cerune development build with `std:bytes::read_le`.
 
 | Fixture | Output before stopping | Failing operation |

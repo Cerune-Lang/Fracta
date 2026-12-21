@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 
 ROUTES = {
     "HIR": ("run",),
@@ -52,11 +53,26 @@ def run(binary, arguments, timeout):
     )
 
 
+def replay(binary, kind, source, flags, timeout):
+    """Compile a private copy of a single-file fixture and remove it before replay."""
+    with tempfile.TemporaryDirectory(prefix="fracta-") as folder:
+        copy = Path(folder) / source.name
+        image = Path(folder) / f"program.{kind}.json"
+        copy.write_bytes(source.read_bytes())
+        built = run(binary, ["build", kind, str(copy), "--include-sources", "-o", str(image)], timeout)
+        if built.returncode or built.stdout or built.stderr or not image.is_file():
+            return None
+        copy.unlink()
+        return run(binary, ["run-image", kind, str(image), *flags], timeout)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--binary", type=Path, required=True)
     parser.add_argument("--cases", type=Path, default=Path("cases"))
     parser.add_argument("--timeout", type=int, default=10)
+    parser.add_argument("--verify-images", action="store_true",
+                        help="also check saved IR and VM for single-file fixtures")
     args = parser.parse_args()
     if args.timeout <= 0:
         parser.error("--timeout must be positive")
@@ -67,6 +83,9 @@ def main():
         parser.error("fixture names and expectations.json entries must match")
 
     binary = args.binary.resolve()
+    routes = dict(ROUTES)
+    if args.verify_images:
+        routes.update({"saved IR": ("run-image", "ir"), "saved VM": ("run-image", "vm")})
     failures = 0
     for name, spec in sorted(manifest.items()):
         source = (args.cases / (name + ".ceru")).resolve()
@@ -79,11 +98,18 @@ def main():
                 continue
 
             node = None
-            for route, (command, *flags) in ROUTES.items():
-                arguments = [command, str(source), *flags, "--diagnostic-format", "runtime-v1"]
-                if "args" in spec:
-                    arguments.extend(["--", *spec["args"]])
-                result = run(binary, arguments, args.timeout)
+            options = ["--diagnostic-format", "runtime-v1"]
+            if "args" in spec:
+                options.extend(["--", *spec["args"]])
+            for route, (command, *flags) in routes.items():
+                if command == "run-image":
+                    result = replay(binary, flags[0], source, options, args.timeout)
+                    if result is None:
+                        failures += 1
+                        print(f"FAIL {name} [{route}] could not save image", file=sys.stderr)
+                        continue
+                else:
+                    result = run(binary, [command, str(source), *flags, *options], args.timeout)
                 actual = trap_node(result, spec["code"], spec["stdout"], span, spec.get("file"))
                 if actual is None or (node is not None and actual != node):
                     failures += 1
@@ -100,7 +126,7 @@ def main():
             failures += 1
             print(f"FAIL {name} {type(exc).__name__}", file=sys.stderr)
 
-    print(f"Checked {len(manifest)} cases across {len(ROUTES)} execution routes; failures: {failures}")
+    print(f"Checked {len(manifest)} cases across {len(routes)} execution routes; failures: {failures}")
     return int(failures != 0)
 
 
