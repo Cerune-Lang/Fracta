@@ -30,4 +30,4 @@ jobs:
       - name: Test trap checker
         run: python3 -m unittest discover -s fracta/tests -v
       - name: Verify safe runtime traps
-        run: python3 fracta/scripts/check_traps.py --binary cerune/target/debug/cerune --cases fracta/cases
+        run: python3 fracta/scripts/check_traps.py --binary cerune/target/debug/cerune --cases fracta/cases --verify-images
