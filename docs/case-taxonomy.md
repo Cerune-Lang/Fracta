@@ -6,9 +6,12 @@ Fracta treats controlled failures as evidence of intended language safety checks
 | --- | --- | --- | --- |
 | `checked_overflow` | `integer-overflow` | Arithmetic safety | Checked i32 overflow |
 | `division_by_zero` | `division-by-zero` | Arithmetic safety | Reject zero divisor |
+| `repeated_division` | `division-by-zero` | Evaluation order | Skip the first division by short-circuiting and stop at the second after two prints |
 | `out_of_bounds` | `array-index-out-of-bounds` | Bounds safety | Reject invalid array index |
 | `conversion_out_of_range` | `integer-conversion-out-of-range` | Conversion safety | Reject unrepresentable integer |
 | `literal_arguments` | `division-by-zero` | Argument handling | Preserve the argument text in stdout and recognize the diagnostic on stderr |
+| `borrowed_field` | `array-range-out-of-bounds` | Bounds safety | Reject a range past the borrowed bytes even if the backing array is larger |
+| `field_offset` | `integer-conversion-out-of-range` | Conversion safety | Reject a decoded file offset that exceeds the maximum `i64` |
 
 ## Research workflow
 

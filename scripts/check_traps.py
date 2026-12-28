@@ -19,24 +19,68 @@ DIAGNOSTIC = re.compile(
     rb"cerune: runtime-v1 code=([a-z0-9-]+) node=(0|[1-9][0-9]*)(?: file=([1-9][0-9]*))? bytes=([0-9]+)\.\.([0-9]+)\r?\n?"
 )
 
+_UNSET = object()
 
-def expression_span(source, expression):
-    """Read bytes as checked out, including UTF-8 and CRLF."""
+
+def valid_file_id(value):
+    # Cerune omits the file field for anonymous sources (SourceId 0).
+    return value is _UNSET or (type(value) is int and value > 0)
+
+
+def parse_expectations(text):
+    def unique_keys(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("duplicate JSON key")
+            result[key] = value
+        return result
+
+    manifest = json.loads(text, object_pairs_hook=unique_keys)
+    if not isinstance(manifest, dict):
+        raise ValueError("expected a JSON object of fixtures")
+    for spec in manifest.values():
+        if not isinstance(spec, dict):
+            raise ValueError("expected a JSON object for each fixture")
+        if not valid_file_id(spec.get("file", _UNSET)):
+            raise ValueError("file must be a positive integer when present")
+    return manifest
+
+
+def expression_span(source, expression, *, occurrence=_UNSET, total_occurrences=_UNSET):
+    """Select a literal match in the checked-out bytes, preserving UTF-8 and CRLF."""
+    if not isinstance(expression, str) or not expression:
+        raise ValueError("expected a nonempty expression")
+    if occurrence is _UNSET and total_occurrences is _UNSET:
+        occurrence = total_occurrences = 1
+    if (type(occurrence) is not int or type(total_occurrences) is not int
+            or not 1 <= occurrence <= total_occurrences):
+        raise ValueError("expected an occurrence and a matching positive total")
+
     token = expression.encode("utf-8")
-    if not token or source.count(token) != 1:
-        raise ValueError("expected one occurrence of the failing expression")
-    start = source.index(token)
-    return start, start + len(token)
+    start = -1
+    for number in range(1, total_occurrences + 1):
+        # Advance one byte to count overlapping matches too.
+        start = source.find(token, start + 1)
+        if start < 0:
+            raise ValueError("fewer matches than expected")
+        if number == occurrence:
+            span = start, start + len(token)
+    if source.find(token, start + 1) >= 0:
+        raise ValueError("more matches than expected")
+    return span
 
 
-def trap_node(result, code, expected_stdout, span, file_id=None):
+def trap_node(result, code, expected_stdout, span, file_id=_UNSET):
     """Only one complete diagnostic on stderr can identify a safe stop."""
     if result.returncode != 1 or result.stdout != expected_stdout.encode("utf-8"):
         return None
     match = DIAGNOSTIC.fullmatch(result.stderr)
     if not match or match[1] != code.encode("ascii"):
         return None
-    if match[3] != (None if file_id is None else str(file_id).encode("ascii")):
+    if not valid_file_id(file_id):
+        return None
+    if match[3] != (None if file_id is _UNSET else str(file_id).encode("ascii")):
         return None
     if (match[4], match[5]) != tuple(str(n).encode("ascii") for n in span):
         return None
@@ -77,7 +121,10 @@ def main():
     if args.timeout <= 0:
         parser.error("--timeout must be positive")
 
-    manifest = json.loads((args.cases / "expectations.json").read_text(encoding="utf-8"))
+    try:
+        manifest = parse_expectations((args.cases / "expectations.json").read_text(encoding="utf-8"))
+    except ValueError as exc:
+        parser.error(f"invalid expectations.json ({exc})")
     actual = {file.stem for file in args.cases.glob("*.ceru")}
     if not manifest or actual != set(manifest):
         parser.error("fixture names and expectations.json entries must match")
@@ -90,7 +137,11 @@ def main():
     for name, spec in sorted(manifest.items()):
         source = (args.cases / (name + ".ceru")).resolve()
         try:
-            span = expression_span(source.read_bytes(), spec["expression"])
+            span = expression_span(
+                source.read_bytes(), spec["expression"],
+                occurrence=spec.get("occurrence", _UNSET),
+                total_occurrences=spec.get("total_occurrences", _UNSET),
+            )
             check = run(binary, ["check", str(source)], args.timeout)
             if check.returncode != 0:
                 print(f"FAIL {name} [check] exit={check.returncode}", file=sys.stderr)
@@ -110,7 +161,7 @@ def main():
                         continue
                 else:
                     result = run(binary, [command, str(source), *flags, *options], args.timeout)
-                actual = trap_node(result, spec["code"], spec["stdout"], span, spec.get("file"))
+                actual = trap_node(result, spec["code"], spec["stdout"], span, spec.get("file", _UNSET))
                 if actual is None or (node is not None and actual != node):
                     failures += 1
                     print(

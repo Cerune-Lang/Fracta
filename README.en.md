@@ -25,9 +25,15 @@ python3 -m unittest discover -s tests -v
 python3 scripts/check_traps.py --binary ../Cerune/target/debug/cerune
 ```
 
-Run the [seven fixtures](cases/expectations.json) on HIR, MIR, SSA and VM. The checker locates each failing expression in the original source bytes and compares its span, stop reason, exit code 1 and prior stdout. All routes must report the same NodeId. Fixtures importing standard modules also check the source file ID.
+Run the [eight fixtures](cases/expectations.json) on HIR, MIR, SSA and VM. The checker locates each failing expression in the original source bytes and compares its span, stop reason, exit code 1 and prior stdout. All routes must report the same NodeId. Fixtures importing standard modules also check the source file ID.
 
-With a development compiler, append `--verify-images` to the command above. CI uses this option to check all seven cases on six routes each. Fracta saves IR and VM images from temporary copies of the single-file fixtures, removes each copy before replay, passes the original arguments in order and compares the stopping NodeId with all four source routes. A failed build fails the test.
+Use each fixture name or field name only once per JSON object. Set `file` to a positive integer when the diagnostic identifies a source file. Omit it for anonymous sources.
+
+With a development compiler, append `--verify-images` to the command above. CI uses this option to check all eight cases on six routes each. Fracta saves IR and VM images from temporary copies of the single-file fixtures, removes each copy before replay, passes the original arguments in order and compares the stopping NodeId with all four source routes. A failed build fails the test.
+
+[Repeated division](cases/repeated_division.ceru) uses `false &&` to skip the first `1 / divisor`. The program prints `false` and `before` in order, then stops at the second division.
+
+For a repeated expression, set both `"occurrence": 2, "total_occurrences": 2` in the [expectations](cases/expectations.json). Both fields take positive integers. Number literal matches of `expression` from 1 in source order, including comments and strings. Omitting both fields requires exactly one match.
 
 The next two fixtures use a Cerune development build with `std:bytes::read_le`.
 
