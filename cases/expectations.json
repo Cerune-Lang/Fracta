@@ -9,6 +9,13 @@
     "stdout": "before\n",
     "expression": "1 / divisor"
   },
+  "repeated_division": {
+    "code": "division-by-zero",
+    "stdout": "false\nbefore\n",
+    "expression": "1 / divisor",
+    "occurrence": 2,
+    "total_occurrences": 2
+  },
   "out_of_bounds": {
     "code": "array-index-out-of-bounds",
     "stdout": "before\n",

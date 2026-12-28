@@ -1,3 +1,4 @@
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -6,7 +7,26 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from scripts.check_traps import expression_span, replay, trap_node
+from scripts.check_traps import expression_span, parse_expectations, replay, trap_node
+
+
+class ExpectationsTest(unittest.TestCase):
+    def test_repeated_keys_cannot_replace_a_case_or_its_fields(self):
+        for text in (
+            '{"case": {}, "case": {}}',
+            '{"case": {"occurrence": 2, "occurrence": 1}}',
+            '{"case": {"file": null, "file": 1}}',
+            r'{"case": {"file": 1, "f\u0069le": 2}}',
+        ):
+            with self.subTest(text=text), self.assertRaisesRegex(ValueError, "duplicate"):
+                parse_expectations(text)
+
+    def test_file_may_be_omitted_or_a_positive_integer(self):
+        manifest = {"anonymous": {}, "entry": {"file": 1}, "dependency": {"file": 2}}
+        self.assertEqual(parse_expectations(json.dumps(manifest)), manifest)
+        for value in ("1", None, True, False, 0, -1, 1.0, [], {}):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "positive integer"):
+                parse_expectations(json.dumps({"case": {"file": value}}))
 
 
 class TrapRecognitionTest(unittest.TestCase):
@@ -37,7 +57,7 @@ class TrapRecognitionTest(unittest.TestCase):
     def test_importing_program_requires_the_expected_source_id(self):
         data = self.diagnostic.replace(b" bytes=", b" file=1 bytes=")
         result = subprocess.CompletedProcess([], 1, b"before\n", data)
-        for source, expected in ((1, b"5"), (2, None), (None, None)):
+        for source, expected in ((1, b"5"), (2, None), (None, None), ("1", None)):
             actual = trap_node(result, "division-by-zero", "before\n", (7, 12), source)
             self.assertEqual(actual, expected)
 
@@ -50,6 +70,45 @@ class TrapRecognitionTest(unittest.TestCase):
         for expression in ("", "absent", "z"):
             with self.assertRaises(ValueError):
                 expression_span(b"z + z", expression)
+
+
+class RepeatedExpressionTest(unittest.TestCase):
+    source = "桜\r\n7 / z\r\n7 / z".encode()
+
+    def test_only_the_selected_site_and_prior_stdout_pass(self):
+        span = expression_span(self.source, "7 / z", occurrence=2, total_occurrences=2)
+        self.assertEqual(span, (12, 17))
+        expected = "false\nbefore\n"
+        for position, stdout, node in (
+            ("12..17", expected, b"13"),
+            ("5..10", expected, None),
+            ("12..17", "false\n", None),
+        ):
+            with self.subTest(position=position, stdout=stdout):
+                err = f"cerune: runtime-v1 code=division-by-zero node=13 bytes={position}\n"
+                result = subprocess.CompletedProcess([], 1, stdout.encode(), err.encode())
+                self.assertEqual(trap_node(result, "division-by-zero", expected, span), node)
+
+    def test_repeated_match_requires_a_valid_index_and_exact_total(self):
+        for fields in [
+            {}, {"occurrence": 2}, {"total_occurrences": 2},
+            {"occurrence": 1, "total_occurrences": 1},
+            {"occurrence": 2, "total_occurrences": 3},
+            {"occurrence": 3, "total_occurrences": 2},
+            {"occurrence": 0, "total_occurrences": 2},
+        ]:
+            with self.subTest(fields=fields), self.assertRaises(ValueError):
+                expression_span(self.source, "7 / z", **fields)
+        for value in (True, False, "1", 1.0, None, [], {}):
+            for fields in ({"occurrence": value, "total_occurrences": 1},
+                           {"occurrence": 1, "total_occurrences": value}):
+                with self.subTest(fields=fields), self.assertRaises(ValueError):
+                    expression_span(b"x", "x", **fields)
+
+    def test_overlapping_text_is_ambiguous_by_default(self):
+        with self.assertRaises(ValueError):
+            expression_span(b"aaa", "aa")
+        self.assertEqual(expression_span(b"aaa", "aa", occurrence=2, total_occurrences=2), (1, 3))
 
 
 class ReplayTest(unittest.TestCase):

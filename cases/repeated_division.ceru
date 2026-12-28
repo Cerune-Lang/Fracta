@@ -1,0 +1,5 @@
+divisor: i64 = 0;
+print(false && (1 / divisor > 0));
+print("before");
+print(1 / divisor);
+print("unreachable");
